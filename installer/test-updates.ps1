@@ -7,7 +7,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $registry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SiliconCheck'
 $version = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
-$old = Join-Path $TestDirectory 'previous-app'
+$fixtures = Join-Path (Split-Path $TestDirectory) 'SiliconCheckUpdateFixtures'
+$old = Join-Path $fixtures 'previous-app'
 dotnet build src/SiliconCheck/SiliconCheck.csproj -c Release -r win-x64 -o $old -p:Version=0.0.1 -p:RestoreLockedMode=true
 if ($LASTEXITCODE -ne 0) { throw 'The previous-version test build failed.' }
 
@@ -17,19 +18,24 @@ function Find-SiliconCheck($Executable) {
         Select-Object -First 1
 }
 
+function Wait-TestWindow($Process) {
+    if (-not $Process) { throw 'SiliconCheck did not start.' }
+    $deadline = [DateTime]::UtcNow.AddSeconds(15)
+    do {
+        $Process.Refresh()
+        if ($Process.HasExited) { throw "SiliconCheck closed while opening with exit code $($Process.ExitCode)." }
+        if ($Process.MainWindowHandle -ne [IntPtr]::Zero) { return }
+        Start-Sleep -Milliseconds 100
+    } while ([DateTime]::UtcNow -lt $deadline)
+    throw 'SiliconCheck did not open its main window.'
+}
+
 function Stop-TestApp($Process) {
     if (-not $Process -or $Process.HasExited) { return }
-    try {
-        $null = $Process.WaitForInputIdle(10000)
-        $Process.Refresh()
-        $null = $Process.CloseMainWindow()
-        if ($Process.WaitForExit(10000)) { return }
-    } catch [System.InvalidOperationException] {
-        if ($Process.HasExited) { return }
-        throw
+    Wait-TestWindow $Process
+    if (-not $Process.CloseMainWindow() -or -not $Process.WaitForExit(10000)) {
+        throw 'SiliconCheck did not close cleanly after the update test.'
     }
-    Stop-Process -Id $Process.Id -Force
-    throw 'SiliconCheck did not close cleanly after the update test.'
 }
 
 function Test-Update($Directory, $Package, $Installed) {
@@ -47,7 +53,7 @@ function Test-Update($Directory, $Package, $Installed) {
         Copy-Item (Join-Path $Directory 'SiliconCheck.Updater.exe') $folder
         Copy-Item $Package $folder
         $previous = Start-Process $exe '--demo' -WorkingDirectory $Directory -PassThru
-        if (-not $previous.WaitForInputIdle(15000)) { throw 'The previous app did not open.' }
+        Wait-TestWindow $previous
 
         $job = @{
             Target = $Directory
@@ -79,14 +85,19 @@ function Test-Update($Directory, $Package, $Installed) {
         if ($Installed -and (Get-ItemPropertyValue $registry DisplayVersion) -ne $version) {
             throw 'The Windows installation entry did not get the new version.'
         }
-        if (-not (Find-SiliconCheck $exe)) { throw 'The updater did not reopen SiliconCheck.' }
+        Wait-TestWindow (Find-SiliconCheck $exe)
         if ((Get-Content -LiteralPath $sentinel -Raw).Trim() -ne 'keep this personal file') {
             throw 'The updater altered a personal file.'
         }
         Write-Output "In-place update and restart passed for $Directory."
     } finally {
         if ($runner -and -not $runner.HasExited) { Stop-Process -Id $runner.Id -Force }
-        Stop-TestApp (Find-SiliconCheck $exe)
+        $remaining = Find-SiliconCheck $exe
+        try { Stop-TestApp $remaining }
+        catch { if ($remaining -and -not $remaining.HasExited) { Stop-Process -Id $remaining.Id -Force -ErrorAction SilentlyContinue } }
+        if (Test-Path (Join-Path $folder 'error.txt')) {
+            Copy-Item (Join-Path $folder 'error.txt') (Join-Path $TestDirectory "update-$Installed-error.txt")
+        }
         Remove-Item -LiteralPath $sentinel -Force -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue
     }
@@ -94,6 +105,6 @@ function Test-Update($Directory, $Package, $Installed) {
 
 Test-Update $InstallDirectory $Setup $true
 $zip = (Resolve-Path 'out/SiliconCheck-Windows-x64-Portable.zip').Path
-$portable = Join-Path $TestDirectory 'Portable app'
+$portable = Join-Path $fixtures 'Portable app'
 Expand-Archive -LiteralPath $zip -DestinationPath $portable
 Test-Update $portable $zip $false

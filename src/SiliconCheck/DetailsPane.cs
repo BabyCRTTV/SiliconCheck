@@ -44,6 +44,7 @@ internal sealed class DetailsPane : TableLayoutPanel
         ForeColor = Color.FromArgb(15, 38, 63);
         AccessibleName = "Selected item details";
         ColumnCount = 1;
+        ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         RowCount = 4;
         RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
         RowStyles.Add(new RowStyle(SizeType.Absolute, 78));

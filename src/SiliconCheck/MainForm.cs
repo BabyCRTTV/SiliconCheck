@@ -77,6 +77,7 @@ internal sealed class MainForm : Form
         BackColor = PanelGray;
 
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, Margin = Padding.Empty };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -695,6 +696,7 @@ internal sealed class MainForm : Form
                     throw new InvalidOperationException("A demo tab was empty.");
                 if (details.PointToScreen(Point.Empty).X <= grid.PointToScreen(new Point(grid.Width, 0)).X)
                     throw new InvalidOperationException("Selected item details must be to the right of every device list.");
+                VerifyDetailsFitWindow();
             }
             if (demo) VerifyDemoSelection();
             Reports.Save(current, Path.ChangeExtension(smokeFile!, ".json"), true);
@@ -746,6 +748,7 @@ internal sealed class MainForm : Form
             PerformLayout();
             if (!details.IndicatorCaptionsFit || grids[3].Rows[0].Height <= largeFont.Height)
                 throw new InvalidOperationException("The readings or indicator captions were clipped with large text.");
+            VerifyDetailsFitWindow();
             CaptureDemo(".large-text.png");
             Font = originalFont;
         }
@@ -765,6 +768,15 @@ internal sealed class MainForm : Form
             throw new InvalidOperationException("The details pane became unavailable at minimum window size.");
         if (!details.IndicatorCaptionsFit)
             throw new InvalidOperationException("The indicator captions must fit inside their boxes.");
+        VerifyDetailsFitWindow();
+    }
+
+    private void VerifyDetailsFitWindow()
+    {
+        int paneRight = details.PointToScreen(new Point(details.Width, 0)).X;
+        int windowRight = PointToScreen(new Point(ClientSize.Width, 0)).X;
+        if (paneRight > windowRight)
+            throw new InvalidOperationException("The details pane extends beyond the window.");
     }
 
     private void CaptureDemo(string extension)
