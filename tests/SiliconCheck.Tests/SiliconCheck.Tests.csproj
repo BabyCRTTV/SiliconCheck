@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/SiliconCheck/Models.cs" Link="Models.cs" />
+    <Compile Include="../../src/SiliconCheck/NvmeLog.cs" Link="NvmeLog.cs" />
+    <Compile Include="../../src/SiliconCheck/Updates.cs" Link="Updates.cs" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="SiliconCheck is a lightweight Windows utility for hardware temperatures, SMART status, SSD endurance, and battery wear.">
+  <title>SiliconCheck · Windows Hardware Health</title>
+  <link rel="icon" href="chip.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-content">
+      <a class="brand" href="./"><img src="chip.png" alt="" width="29" height="29">SiliconCheck</a>
+      <nav aria-label="Main navigation">
+        <a href="#coverage">Hardware coverage</a>
+        <a href="https://github.com/BabyCRTTV/SiliconCheck">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero shell" aria-labelledby="title">
+      <div class="intro">
+        <p class="requirements">Windows 10 / 11 <span aria-hidden="true">·</span> x64, x86 &amp; ARM64</p>
+        <h1 id="title">Hardware health<br>for Windows.</h1>
+        <p class="lead">Watch CPU and GPU temperatures, read your drives’ SMART data, and see how much capacity your laptop battery still holds.</p>
+        <div class="downloads">
+          <a class="setup" href="https://github.com/BabyCRTTV/SiliconCheck/releases/latest/download/SiliconCheck-Setup.exe">Download Windows setup <span aria-hidden="true">↓</span></a>
+          <a class="portable" href="https://github.com/BabyCRTTV/SiliconCheck/releases/latest">Portable ZIPs &amp; release notes</a>
+        </div>
+      </div>
+
+      <figure class="window" aria-labelledby="preview-caption">
+        <div class="window-title"><img src="chip.png" alt="" width="18" height="18"><strong>SiliconCheck</strong><span>Demo readings</span></div>
+        <div class="window-bar">
+          <span>File</span><span>View</span><span>Options</span><span>Help</span>
+        </div>
+        <div class="window-body">
+          <div class="window-tabs" aria-hidden="true"><span>Overview</span><span>Temperatures</span><span>Graphics</span><span class="chosen">Storage</span></div>
+          <div class="window-table">
+            <table>
+              <thead><tr><th scope="col">Drive</th><th scope="col">Temperature</th><th scope="col">Endurance left</th></tr></thead>
+              <tbody>
+                <tr><td>1 TB NVMe SSD</td><td>41 °C</td><td>92%</td></tr>
+                <tr><td>4 TB SATA HDD</td><td>34 °C</td><td>Unavailable</td></tr>
+              </tbody>
+            </table>
+            <div class="window-details">
+              <div class="drive-title">1 TB NVMe SSD</div>
+              <span class="state">SMART reports normal</span>
+              <dl>
+                <div><dt>Rated endurance used</dt><dd>8%</dd></div>
+                <div><dt>Host writes</dt><dd>36.9 TB</dd></div>
+                <div><dt>Power-on hours</dt><dd>8,420 h</dd></div>
+              </dl>
+            </div>
+          </div>
+        </div>
+        <figcaption id="preview-caption">Storage view with example readings</figcaption>
+      </figure>
+    </section>
+
+    <section id="coverage" class="coverage shell" aria-labelledby="coverage-title">
+      <h2 id="coverage-title">Hardware coverage</h2>
+      <div class="coverage-table">
+        <table>
+          <thead><tr><th scope="col">Hardware</th><th scope="col">What SiliconCheck reads</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">CPU &amp; GPU</th><td>Per-core and package temperatures, GPU hot spot and memory temperature, fan speeds, load, clocks and power, where exposed.</td></tr>
+            <tr><th scope="row">SSD &amp; HDD</th><td>SMART status, temperatures, power-on hours and errors. Supported SSDs also report rated write endurance and host writes.</td></tr>
+            <tr><th scope="row">Battery</th><td>Design capacity, full-charge capacity, charge cycles and estimated capacity wear.</td></tr>
+            <tr><th scope="row">Other hardware</th><td>Supported memory, motherboard, cooling and power sensors, plus system-wide WHEA events and display driver recoveries.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="coverage-note">Sensor availability depends on drivers and firmware. GPU and CPU lifespan percentages are unavailable. SSD endurance estimates describe write wear.</p>
+    </section>
+
+    <section class="how shell" aria-label="Using SiliconCheck">
+      <div>
+        <h2>Extra sensor access</h2>
+        <p>Some drives expose more SMART data when SiliconCheck runs as administrator. Some per-core CPU and motherboard readings require the optional official signed PawnIO driver.</p>
+      </div>
+      <div>
+        <h2>Update in place</h2>
+        <p>Choose <strong>Help → Check for updates</strong>. Open the latest installer, close SiliconCheck, and run Setup to update the same installation.</p>
+      </div>
+      <div>
+        <h2>Export a report</h2>
+        <p>Save a snapshot as CSV or JSON from the File menu. The report includes available readings, their sources and related warnings.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-content">
+      <span>SiliconCheck</span>
+      <a href="https://github.com/BabyCRTTV/SiliconCheck">View source on GitHub <span aria-hidden="true">↗</span></a>
+    </div>
+  </footer>
+</body>
+</html>
