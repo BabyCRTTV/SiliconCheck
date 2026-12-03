@@ -69,7 +69,7 @@ internal sealed class TemperaturePlot : Control
     {
         base.OnPaint(e);
         var graphics = e.Graphics;
-        var plot = new Rectangle(77, 27, Width - 100, Height - 55);
+        var plot = new Rectangle(77, 36, Width - 100, Height - 64);
         using var frame = new Pen(Color.FromArgb(193, 204, 214));
         using var line = new Pen(Color.FromArgb(0, 113, 97), 2);
         using var font = new Font(Font, FontStyle.Bold);

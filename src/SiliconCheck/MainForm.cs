@@ -399,6 +399,7 @@ internal sealed class MainForm : Form
             var hottest = visible.Where(ReadingIndicator.IsMeasuredTemperature).OrderByDescending(item => item.Value).FirstOrDefault();
             var peak = ReadingIndicator.ForTemperature(device, hottest, preferences.Fahrenheit);
             var health = ReadingIndicator.ForHealth(device);
+            string status = health.Tone == IndicatorTone.Green ? health.Value : Health.Status(device);
             if (tab == 1)
             {
                 foreach (var reading in visible.Where(item => item.IsTemperature))
@@ -428,7 +429,7 @@ internal sealed class MainForm : Form
             else if (tab == 3 && device.Component == Component.Storage)
             {
                 var row = new TableRow(device.Id, device, label, device.Type.Length == 0 ? Missing : device.Type,
-                    Cell(device, "endurance"), peak.Value, Cell(device, "hours"), Health.Status(device))
+                    Cell(device, "endurance"), peak.Value, Cell(device, "hours"), status)
                     { Temperature = hottest, Indicators = { [3] = peak, [5] = health } };
                 SetNumber(row, 2, device.Value("endurance"));
                 SetNumber(row, 3, hottest?.Value);
@@ -441,7 +442,7 @@ internal sealed class MainForm : Form
                 string primary = device.Value("endurance") != null ? Cell(device, "endurance") + " endurance left" :
                     device.Value("retained") != null ? Cell(device, "retained") + " capacity retained" : peak.Value;
                 string group = device.Component == Component.Processor ? "CPU" : device.Component.ToString();
-                var row = new TableRow(device.Id, device, group, label, primary, tab == 0 ? Health.Status(device) : device.Source)
+                var row = new TableRow(device.Id, device, group, label, primary, tab == 0 ? status : device.Source)
                     { Temperature = hottest, Indicators = { [2] = hasWear ? health : peak } };
                 if (tab == 0) row.Indicators[3] = health;
                 yield return row;
@@ -679,6 +680,8 @@ internal sealed class MainForm : Form
         PerformLayout();
         if (details.Width <= 0 || details.PointToScreen(Point.Empty).X <= temperatures.PointToScreen(new Point(temperatures.Width, 0)).X)
             throw new InvalidOperationException("The details pane became unavailable at minimum window size.");
+        if (!details.IndicatorCaptionsFit)
+            throw new InvalidOperationException("The indicator captions must fit inside their boxes.");
     }
 
     private void CaptureDemo(string extension)

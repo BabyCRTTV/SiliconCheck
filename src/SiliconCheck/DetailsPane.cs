@@ -24,6 +24,7 @@ internal sealed class DetailsPane : TableLayoutPanel
     public Color TemperatureColor => temperature.BackColor;
     public Color HealthColor => health.BackColor;
     public bool ShowsHistory => plot.Visible;
+    public bool IndicatorCaptionsFit => temperature.CaptionFits && health.CaptionFits;
 
     public DetailsPane()
     {
@@ -37,7 +38,7 @@ internal sealed class DetailsPane : TableLayoutPanel
         ColumnCount = 1;
         RowCount = 4;
         RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
-        RowStyles.Add(new RowStyle(SizeType.Absolute, 74));
+        RowStyles.Add(new RowStyle(SizeType.Absolute, 78));
         RowStyles.Add(new RowStyle(SizeType.Absolute, 0));
         RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
@@ -51,6 +52,7 @@ internal sealed class DetailsPane : TableLayoutPanel
         var indicators = new TableLayoutPanel { Dock = DockStyle.Fill, Margin = Padding.Empty, ColumnCount = 2, RowCount = 1 };
         indicators.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         indicators.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        indicators.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         temperature.Margin = new Padding(0, 2, 4, 1);
         health.Margin = new Padding(4, 2, 0, 1);
         indicators.Controls.Add(temperature, 0, 0);
@@ -124,7 +126,7 @@ internal sealed class DetailsPane : TableLayoutPanel
         base.Dispose(disposing);
     }
 
-    private sealed class IndicatorBox : TableLayoutPanel
+    private sealed class IndicatorBox : Panel
     {
         private readonly Label label = TextLabel();
         private readonly Label value = TextLabel(new Font("Tahoma", 13, FontStyle.Bold));
@@ -136,15 +138,24 @@ internal sealed class DetailsPane : TableLayoutPanel
             AccessibleName = name;
             Dock = DockStyle.Fill;
             Padding = new Padding(10, 4, 6, 4);
-            ColumnCount = 1;
-            RowCount = 3;
-            RowStyles.Add(new RowStyle(SizeType.Percent, 27));
-            RowStyles.Add(new RowStyle(SizeType.Percent, 46));
-            RowStyles.Add(new RowStyle(SizeType.Percent, 27));
             label.Text = name;
-            Controls.Add(label, 0, 0);
-            Controls.Add(value, 0, 1);
-            Controls.Add(caption, 0, 2);
+            foreach (var item in new[] { label, value, caption })
+            {
+                item.Dock = DockStyle.None;
+                Controls.Add(item);
+            }
+        }
+
+        public bool CaptionFits => DisplayRectangle.Contains(caption.Bounds) && caption.Height >= caption.Font.Height;
+
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            base.OnLayout(e);
+            var inside = DisplayRectangle;
+            int smallLineHeight = inside.Height / 4;
+            label.SetBounds(inside.Left, inside.Top, inside.Width, smallLineHeight);
+            value.SetBounds(inside.Left, label.Bottom, inside.Width, inside.Height - 2 * smallLineHeight);
+            caption.SetBounds(inside.Left, value.Bottom, inside.Width, smallLineHeight);
         }
 
         public void Set(ReadingIndicator indicator, ToolTip toolTip)
@@ -162,6 +173,7 @@ internal sealed class DetailsPane : TableLayoutPanel
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
+            if (Width < 2 || Height < 2) return;
             using var outline = new Pen(edge);
             using var accent = new SolidBrush(edge);
             e.Graphics.DrawRectangle(outline, 0, 0, Width - 1, Height - 1);
