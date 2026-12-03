@@ -7,7 +7,7 @@ SiliconCheck is a lightweight Windows desktop utility for hardware temperatures,
 ## Run it
 
 1. Run **SiliconCheck-Setup.exe**. It chooses the appropriate build and installs for your Windows account. Portable users can extract the ZIP for their architecture and launch **SiliconCheck.exe** from the extracted folder.
-2. Select **Temperatures**, **Graphics**, or **Storage**. Select a row for its readings and sources.
+2. Select a row to see its readings and sources in the pane on the right. The temperature and health boxes show the selected item's status. Hover over the temperature box for its display ranges. Drag the divider to adjust the pane width.
 3. Use **Options** to change refresh intervals or units, show raw SMART data, or read supported external cooling and power monitors. **View** has pause, rescan, and the temperature history reset.
 4. Export a local CSV or JSON report from **File**. Open **Help → Check for updates** to get the latest stable installer. Run it with SiliconCheck closed to update in place.
 

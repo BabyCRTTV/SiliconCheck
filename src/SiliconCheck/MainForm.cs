@@ -39,8 +39,7 @@ internal sealed class MainForm : Form
         new(("Drive", 161), ("Type", 67), ("Endurance left", 75), ("Temp.", 58), ("Hours", 57), ("Status", 99)),
         new(("Component", 81), ("Device", 164), ("Reading", 105), ("Source", 110))
     };
-    private readonly TextBox?[] descriptions = new TextBox?[5];
-    private readonly TemperaturePlot plot = new() { Dock = DockStyle.Fill };
+    private readonly DetailsPane details = new();
     private Snapshot live = new(Array.Empty<Device>(), Array.Empty<string>());
     private Snapshot inventory = new(Array.Empty<Device>(), Array.Empty<string>());
     private Snapshot? current;
@@ -65,8 +64,8 @@ internal sealed class MainForm : Form
         preferences = demo || smokeFile != null ? new Preferences() : Preferences.Read();
         Text = "SiliconCheck";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        ClientSize = new Size(900, 624);
-        MinimumSize = new Size(705, 490);
+        ClientSize = new Size(1024, 600);
+        MinimumSize = new Size(716, 490);
         AutoScaleMode = AutoScaleMode.Dpi;
         StartPosition = FormStartPosition.CenterScreen;
         Font = SystemFonts.MessageBoxFont;
@@ -81,9 +80,8 @@ internal sealed class MainForm : Form
 
         root.Controls.Add(MakeHeader(), 0, 0);
         root.Controls.Add(MakeToolbar(), 0, 1);
-        tabs.Margin = new Padding(9, 0, 9, 6);
-        root.Controls.Add(tabs, 0, 2);
         BuildTabs();
+        root.Controls.Add(MakeWorkspace(), 0, 2);
 
         var status = new StatusStrip { Dock = DockStyle.Fill, SizingGrip = true, Margin = Padding.Empty, BackColor = PanelGray };
         status.Items.AddRange(new ToolStripItem[] { state, time });
@@ -146,24 +144,25 @@ internal sealed class MainForm : Form
         for (int index = 0; index < names.Length; index++)
         {
             var page = new TabPage(names[index]) { BackColor = PanelGray, Padding = new Padding(7) };
-            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = Padding.Empty };
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, index == 1 ? 143 : 129));
-            layout.Controls.Add(grids[index], 0, 0);
             grids[index].AccessibleName = names[index] + " readings";
-            grids[index].SelectionChanged += (_, _) => ShowSelection();
-            if (index == 1) layout.Controls.Add(plot, 0, 1);
-            else
-            {
-                var details = new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, WordWrap = true,
-                    ScrollBars = ScrollBars.Vertical, BackColor = Color.White, ForeColor = Ink, Margin = new Padding(3, 6, 3, 3),
-                    AccessibleName = names[index] + " details" };
-                descriptions[index] = details;
-                layout.Controls.Add(details, 0, 1);
-            }
-            page.Controls.Add(layout);
+            grids[index].CurrentCellChanged += (_, _) => ShowSelection();
+            page.Controls.Add(grids[index]);
             tabs.TabPages.Add(page);
         }
+    }
+
+    private Control MakeWorkspace()
+    {
+        var split = new SplitContainer
+        {
+            Size = new Size(1006, 440), Dock = DockStyle.Fill, Margin = new Padding(9, 0, 9, 6),
+            SplitterWidth = 8, SplitterDistance = 650, Panel1MinSize = 360, Panel2MinSize = 274,
+            FixedPanel = FixedPanel.Panel2, AccessibleName = "Hardware list and selected item details"
+        };
+        split.Panel1.Controls.Add(tabs);
+        split.Panel2.Padding = new Padding(0, 24, 0, 4);
+        split.Panel2.Controls.Add(details);
+        return split;
     }
 
     private MenuStrip MakeMenu()
@@ -397,16 +396,21 @@ internal sealed class MainForm : Form
         {
             string label = LabelFor(device);
             var visible = device.Readings.Values.Where(item => preferences.ShowExtra || !item.Optional).ToArray();
-            var hottest = visible.Where(item => item.IsTemperature).OrderByDescending(item => item.Value).FirstOrDefault();
-            string displayTemp = hottest == null ? Missing : Format(hottest);
+            var hottest = visible.Where(ReadingIndicator.IsMeasuredTemperature).OrderByDescending(item => item.Value).FirstOrDefault();
+            var peak = ReadingIndicator.ForTemperature(device, hottest, preferences.Fahrenheit);
+            var health = ReadingIndicator.ForHealth(device);
             if (tab == 1)
             {
                 foreach (var reading in visible.Where(item => item.IsTemperature))
                 {
                     var (min, max) = history.Range(device.Id + "|" + reading.Key, reading.Value);
-                    var row = new TableRow(device.Id + "|" + reading.Key, device, label, reading.Name, Format(reading),
+                    var temperature = ReadingIndicator.ForTemperature(device, reading, preferences.Fahrenheit);
+                    var row = new TableRow(device.Id + "|" + reading.Key, device, label, reading.Name, temperature.Value,
                         reading.Format(min, preferences.Fahrenheit), reading.Format(max, preferences.Fahrenheit), reading.Source)
-                    { Reading = reading, Numbers = { [2] = reading.Value, [3] = min, [4] = max } };
+                    {
+                        Temperature = reading, Numbers = { [2] = reading.Value, [3] = min, [4] = max },
+                        Indicators = { [2] = temperature }
+                    };
                     yield return row;
                 }
                 continue;
@@ -415,7 +419,8 @@ internal sealed class MainForm : Form
             if (tab == 2 && device.Component == Component.Graphics)
             {
                 var load = visible.FirstOrDefault(reading => reading.Unit == "%" && reading.Name == "GPU Core");
-                var row = new TableRow(device.Id, device, label, displayTemp, load == null ? Missing : Format(load), device.Source);
+                var row = new TableRow(device.Id, device, label, peak.Value, load == null ? Missing : Format(load), device.Source)
+                    { Temperature = hottest, Indicators = { [1] = peak } };
                 SetNumber(row, 1, hottest?.Value);
                 SetNumber(row, 2, load?.Value);
                 yield return row;
@@ -423,7 +428,8 @@ internal sealed class MainForm : Form
             else if (tab == 3 && device.Component == Component.Storage)
             {
                 var row = new TableRow(device.Id, device, label, device.Type.Length == 0 ? Missing : device.Type,
-                    Cell(device, "endurance"), displayTemp, Cell(device, "hours"), Health.Status(device));
+                    Cell(device, "endurance"), peak.Value, Cell(device, "hours"), Health.Status(device))
+                    { Temperature = hottest, Indicators = { [3] = peak, [5] = health } };
                 SetNumber(row, 2, device.Value("endurance"));
                 SetNumber(row, 3, hottest?.Value);
                 SetNumber(row, 4, device.Value("hours"));
@@ -431,40 +437,58 @@ internal sealed class MainForm : Form
             }
             else if (tab == 0 || (tab == 4 && device.Component is not (Component.Storage or Component.Graphics)))
             {
+                bool hasWear = device.Value("endurance") != null || device.Value("retained") != null;
                 string primary = device.Value("endurance") != null ? Cell(device, "endurance") + " endurance left" :
-                    device.Value("retained") != null ? Cell(device, "retained") + " capacity retained" : displayTemp;
+                    device.Value("retained") != null ? Cell(device, "retained") + " capacity retained" : peak.Value;
                 string group = device.Component == Component.Processor ? "CPU" : device.Component.ToString();
-                yield return new TableRow(device.Id, device, group, label, primary,
-                    tab == 0 ? Health.Status(device) : device.Source);
+                var row = new TableRow(device.Id, device, group, label, primary, tab == 0 ? Health.Status(device) : device.Source)
+                    { Temperature = hottest, Indicators = { [2] = hasWear ? health : peak } };
+                if (tab == 0) row.Indicators[3] = health;
+                yield return row;
             }
         }
     }
 
     private void ShowSelection()
     {
-        if (paintingRows || tabs.SelectedIndex < 0) return;
+        if (closing || paintingRows || tabs.SelectedIndex < 0) return;
         int tab = tabs.SelectedIndex;
         var selected = grids[tab].Selected;
-        if (tab == 1)
-        {
-            string label = selected == null ? "" : selected.Device.Name + "  /  " + selected.Reading?.Name;
-            plot.Set(label, selected?.Reading, history.Get(selected?.Key ?? ""), preferences.Fahrenheit);
-            return;
-        }
-
-        var box = descriptions[tab];
-        if (box == null) return;
         if (selected == null)
         {
-            box.Text = current == null ? "Waiting for the first scan…" :
+            details.ShowEmpty(current == null ? "Waiting for the first scan…" :
                 search.Text.Trim().Length > 0 ? "The current filter has no matches on this tab." :
-                "No readings are available on this tab. See Help > Sensor access for supported sources.";
+                "No readings are available on this tab. See Help > Sensor access for supported sources.");
             return;
         }
 
         var device = selected.Device;
+        bool showHistory = tab == 1 && selected.Temperature != null;
+        string component = device.Type.Length > 0 ? device.Type :
+            device.Component == Component.Processor ? "CPU" : device.Component.ToString();
+        string context = showHistory ? selected.Temperature!.Name + "  ·  " + selected.Temperature.Source :
+            component + "  ·  " + device.Source;
+        details.ShowItem(tab + "|" + selected.Key, LabelFor(device), context,
+            ReadingIndicator.ForTemperature(device, selected.Temperature, preferences.Fahrenheit),
+            ReadingIndicator.ForHealth(device), Describe(selected, tab));
+        details.SetHistory(showHistory ? selected.Temperature : null,
+            showHistory ? history.Get(selected.Key) : Array.Empty<(DateTime, double)>(), preferences.Fahrenheit);
+    }
+
+    private string Describe(TableRow selected, int tab)
+    {
+        var device = selected.Device;
         var content = new StringBuilder();
-        content.AppendLine(LabelFor(device) + "  |  " + Health.Status(device));
+        foreach (var notice in device.Notices.OrderByDescending(notice => notice.Level))
+            content.AppendLine(notice.Message);
+        if (tab == 1 && selected.Temperature is Reading temperature)
+        {
+            var (min, max) = history.Range(selected.Key, temperature.Value);
+            content.AppendLine("Session minimum   " + temperature.Format(min, preferences.Fahrenheit));
+            content.AppendLine("Session maximum   " + temperature.Format(max, preferences.Fahrenheit));
+            return content.ToString();
+        }
+
         if (device.Detail.Length > 0) content.AppendLine(device.Detail);
         if (device.Component == Component.Graphics)
         {
@@ -475,12 +499,13 @@ internal sealed class MainForm : Form
         }
         if (device.Component == Component.Storage && device.Value("endurance") == null)
             content.AppendLine("Rated endurance remaining: Unavailable for this device or interface.");
-        foreach (var notice in device.Notices.OrderByDescending(notice => notice.Level))
-            content.AppendLine(notice.Message);
-
-        if (device.Readings.Count > 0) content.AppendLine();
+        if (device.Readings.Count > 0 && content.Length > 0) content.AppendLine();
         foreach (var reading in device.Readings.Values.Where(item => preferences.ShowExtra || !item.Optional))
-            content.AppendLine(reading.Name + "   " + Format(reading) + "   [" + reading.Source + "]");
+        {
+            content.Append(reading.Name).Append("   ").Append(Format(reading));
+            if (reading.Source != device.Source) content.Append("   [").Append(reading.Source).Append(']');
+            content.AppendLine();
+        }
         if (preferences.ShowExtra && device.Attributes.Count > 0)
         {
             content.AppendLine();
@@ -491,13 +516,7 @@ internal sealed class MainForm : Form
             content.AppendLine();
             foreach (string note in current.Notes) content.AppendLine(note);
         }
-        string text = content.ToString();
-        if (box.Text != text)
-        {
-            int caret = box.SelectionStart;
-            box.Text = text;
-            box.SelectionStart = Math.Min(caret, text.Length);
-        }
+        return content.ToString();
     }
 
     private static void SetNumber(TableRow row, int column, double? value)
@@ -605,18 +624,15 @@ internal sealed class MainForm : Form
             for (int index = 0; index < grids.Length; index++)
             {
                 tabs.SelectedIndex = index;
-                if (demo && grids[index].Rows.Count == 0)
+                var grid = grids[index];
+                if (demo && grid.Rows.Count == 0)
                     throw new InvalidOperationException("A demo tab was empty.");
+                if (details.PointToScreen(Point.Empty).X <= grid.PointToScreen(new Point(grid.Width, 0)).X)
+                    throw new InvalidOperationException("Selected item details must be to the right of every device list.");
             }
-            tabs.SelectedIndex = 3;
+            if (demo) VerifyDemoSelection();
             Reports.Save(current, Path.ChangeExtension(smokeFile!, ".json"), true);
             Reports.Save(current, Path.ChangeExtension(smokeFile!, ".csv"), false);
-            if (demo)
-            {
-                using var bitmap = new Bitmap(Width, Height);
-                DrawToBitmap(bitmap, new Rectangle(Point.Empty, bitmap.Size));
-                bitmap.Save(Path.ChangeExtension(smokeFile!, ".png"));
-            }
             File.WriteAllText(smokeFile!, "PASS");
         }
         catch (Exception error) when (ProbeError.IsRecoverable(error))
@@ -625,6 +641,51 @@ internal sealed class MainForm : Form
             File.WriteAllText(smokeFile!, error.ToString());
         }
         finally { Close(); }
+    }
+
+    private void VerifyDemoSelection()
+    {
+        tabs.SelectedIndex = 3;
+        var storage = grids[3];
+        var healthy = ReadingIndicator.Colors(IndicatorTone.Green).Background;
+        var attention = ReadingIndicator.Colors(IndicatorTone.Amber).Background;
+        storage.CurrentCell = storage.Rows[0].Cells[0];
+        if (details.ItemTitle != LabelFor(storage.Selected!.Device) || details.HealthColor != healthy)
+            throw new InvalidOperationException("The selected SSD did not display its healthy status.");
+
+        storage.CurrentCell = storage.Rows[1].Cells[0];
+        if (details.ItemTitle != LabelFor(storage.Selected!.Device) || details.HealthColor != attention)
+            throw new InvalidOperationException("Choosing the second drive did not update the health box.");
+        Render();
+        if (storage.Selected?.Device.Id != "demo-hdd" || details.HealthColor != attention)
+            throw new InvalidOperationException("Refreshing the list lost its selected drive.");
+
+        search.Text = "no matching demo hardware";
+        if (storage.Rows.Count != 0 || details.ItemTitle != "Device details")
+            throw new InvalidOperationException("Filtering out the selection left stale device details.");
+        search.Clear();
+        CaptureDemo(".png");
+
+        tabs.SelectedIndex = 1;
+        var temperatures = grids[1];
+        var warm = temperatures.Rows.Cast<DataGridViewRow>()
+            .First(row => (row.Tag as TableRow)?.Temperature?.Key == "gpu-hotspot");
+        temperatures.CurrentCell = warm.Cells[0];
+        if (!details.ShowsHistory || details.TemperatureColor != attention)
+            throw new InvalidOperationException("The selected temperature did not update the box and graph.");
+        CaptureDemo(".temperatures.png");
+
+        Size = MinimumSize;
+        PerformLayout();
+        if (details.Width <= 0 || details.PointToScreen(Point.Empty).X <= temperatures.PointToScreen(new Point(temperatures.Width, 0)).X)
+            throw new InvalidOperationException("The details pane became unavailable at minimum window size.");
+    }
+
+    private void CaptureDemo(string extension)
+    {
+        using var bitmap = new Bitmap(Width, Height);
+        DrawToBitmap(bitmap, new Rectangle(Point.Empty, bitmap.Size));
+        bitmap.Save(Path.ChangeExtension(smokeFile!, extension));
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)

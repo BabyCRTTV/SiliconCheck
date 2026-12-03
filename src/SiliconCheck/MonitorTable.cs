@@ -14,8 +14,9 @@ internal sealed class TableRow
     public string Key { get; }
     public Device Device { get; }
     public string[] Cells { get; }
-    public Reading? Reading { get; set; }
+    public Reading? Temperature { get; set; }
     public Dictionary<int, double> Numbers { get; } = new();
+    public Dictionary<int, ReadingIndicator> Indicators { get; } = new();
 }
 
 internal sealed class MonitorTable : DataGridView
@@ -84,6 +85,17 @@ internal sealed class MonitorTable : DataGridView
                 row.DefaultCellStyle.ForeColor = Color.FromArgb(151, 34, 41);
             else if (item.Device.Notices.Any(notice => notice.Level == Level.Attention))
                 row.DefaultCellStyle.ForeColor = Color.FromArgb(122, 73, 4);
+
+            foreach (var indicator in item.Indicators)
+            {
+                var cell = row.Cells[indicator.Key];
+                var colors = ReadingIndicator.Colors(indicator.Value.Tone);
+                cell.Style.BackColor = colors.Background;
+                cell.Style.ForeColor = colors.Text;
+                cell.Style.SelectionBackColor = colors.Background;
+                cell.Style.SelectionForeColor = colors.Text;
+                cell.ToolTipText = indicator.Value.Hint;
+            }
         }
 
         if (Rows.Count > 0 && sorting != null && order != SortOrder.None)

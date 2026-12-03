@@ -17,7 +17,7 @@ internal static class DemoData
 
         var gpu = new Device("demo-gpu", Component.Graphics, "Discrete graphics adapter", Source, "Example driver");
         gpu.Measure("gpu-edge", "GPU core", 63 + pulse, "°C", Source);
-        gpu.Measure("gpu-hotspot", "GPU hot spot", 77 + pulse, "°C", Source);
+        gpu.Measure("gpu-hotspot", "GPU hot spot", 94 + pulse, "°C", Source);
         gpu.Measure("gpu-load", "GPU Core", 42, "%", Source);
         gpu.Measure("vram", "GPU memory used", 3.1, "GB", Source);
 

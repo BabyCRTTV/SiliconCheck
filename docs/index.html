@@ -38,26 +38,29 @@
         </div>
         <div class="window-body">
           <div class="window-tabs" aria-hidden="true"><span>Overview</span><span>Temperatures</span><span>Graphics</span><span class="chosen">Storage</span></div>
-          <div class="window-table">
+          <div class="window-split">
             <table>
-              <thead><tr><th scope="col">Drive</th><th scope="col">Temperature</th><th scope="col">Endurance left</th></tr></thead>
+              <thead><tr><th scope="col">Drive</th><th scope="col">Temp.</th></tr></thead>
               <tbody>
-                <tr><td>1 TB NVMe SSD</td><td>41 °C</td><td>92%</td></tr>
-                <tr><td>4 TB SATA HDD</td><td>34 °C</td><td>Unavailable</td></tr>
+                <tr><td>1 TB NVMe SSD</td><td>41 °C</td></tr>
+                <tr><td>4 TB SATA HDD</td><td>34 °C</td></tr>
               </tbody>
             </table>
             <div class="window-details">
               <div class="drive-title">1 TB NVMe SSD</div>
-              <span class="state">SMART reports normal</span>
+              <div class="window-indicators">
+                <div class="window-indicator"><span>Temp.</span><strong>41 °C</strong></div>
+                <div class="window-indicator"><span>Health</span><strong>Healthy</strong></div>
+              </div>
               <dl>
-                <div><dt>Rated endurance used</dt><dd>8%</dd></div>
+                <div><dt>Endurance left</dt><dd>92%</dd></div>
                 <div><dt>Host writes</dt><dd>36.9 TB</dd></div>
                 <div><dt>Power-on hours</dt><dd>8,420 h</dd></div>
               </dl>
             </div>
           </div>
         </div>
-        <figcaption id="preview-caption">Storage view with example readings</figcaption>
+        <figcaption id="preview-caption">Storage view with selected drive details on the right</figcaption>
       </figure>
     </section>
 

@@ -100,7 +100,8 @@ internal sealed class TemperaturePlot : Control
         if (locations.Length > 1) graphics.DrawLines(line, locations);
         using var marker = new SolidBrush(line.Color);
         graphics.FillEllipse(marker, locations.Last().X - 2, locations.Last().Y - 2, 4, 4);
-        string time = points[0].Time.ToString("T") + "   –   " + points.Last().Time.ToString("T");
+        string time = points[0].Time.ToString("T");
+        if (points.Length > 1) time += "   –   " + points.Last().Time.ToString("T");
         TextRenderer.DrawText(graphics, time, Font, new Point(plot.Left, plot.Bottom + 8), ForeColor);
     }
 }
