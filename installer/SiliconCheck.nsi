@@ -3,6 +3,7 @@ Unicode true
 !include "x64.nsh"
 !include "WinVer.nsh"
 !include "LogicLib.nsh"
+!include "FileFunc.nsh"
 
 Name "SiliconCheck ${VERSION}"
 OutFile "${OUTPUT}${SEP}SiliconCheck-Setup.exe"
@@ -35,9 +36,22 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 !insertmacro MUI_LANGUAGE "English"
 
 Var architecture
+Var stageUpdate
 
 Function .onInit
   SetShellVarContext current
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/StageUpdate" $R1
+  ${If} ${Errors}
+    StrCpy $stageUpdate "0"
+  ${Else}
+    IfSilent stageOnly 0
+    SetErrorLevel 2
+    Abort
+    stageOnly:
+    StrCpy $stageUpdate "1"
+  ${EndIf}
   ${IfNot} ${AtLeastWin10}
     MessageBox MB_OK|MB_ICONSTOP "SiliconCheck requires Windows 10 or later." /SD IDOK
     SetErrorLevel 2
@@ -76,7 +90,10 @@ FunctionEnd
 
 Section "SiliconCheck" MainSection
   SectionIn RO
-  Call CloseCheck
+  ${If} $stageUpdate == "0"
+    Call CloseCheck
+  ${EndIf}
+  ClearErrors
   SetOutPath "$INSTDIR"
   SetOverwrite on
   ${If} $architecture == "arm64"
@@ -88,6 +105,13 @@ Section "SiliconCheck" MainSection
   ${EndIf}
 
   WriteUninstaller "$INSTDIR\Uninstall.exe"
+  ${If} ${Errors}
+    SetErrorLevel 4
+    Abort
+  ${EndIf}
+  ${If} $stageUpdate == "1"
+    Goto finished
+  ${EndIf}
   CreateShortCut "$SMPROGRAMS\SiliconCheck.lnk" "$INSTDIR\SiliconCheck.exe"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "SiliconCheck"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
@@ -97,10 +121,13 @@ Section "SiliconCheck" MainSection
   WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
+  finished:
 SectionEnd
 
 Section /o "Desktop shortcut" DesktopSection
-  CreateShortCut "$DESKTOP\SiliconCheck.lnk" "$INSTDIR\SiliconCheck.exe"
+  ${If} $stageUpdate == "0"
+    CreateShortCut "$DESKTOP\SiliconCheck.lnk" "$INSTDIR\SiliconCheck.exe"
+  ${EndIf}
 SectionEnd
 
 Section "Uninstall"

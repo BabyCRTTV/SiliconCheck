@@ -25,7 +25,7 @@ internal static class Program
             return 2;
         try
         {
-            using var window = new MainForm(demo, resultFile);
+            using var window = new MainForm(demo, resultFile, args.Contains("--updated"));
             Application.Run(window);
             return window.SmokeFailed ? 1 : 0;
         }

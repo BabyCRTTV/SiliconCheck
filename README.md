@@ -9,7 +9,7 @@ SiliconCheck is a lightweight Windows desktop utility for hardware temperatures,
 1. Run **SiliconCheck-Setup.exe**. It chooses the appropriate build and installs for your Windows account. Portable users can extract the ZIP for their architecture and launch **SiliconCheck.exe** from the extracted folder.
 2. Select a row to see its readings and sources in the pane on the right. The temperature and health boxes show the selected item's status. Hover over the temperature box for its display ranges. Drag the divider to adjust the pane width.
 3. Use **Options** to change refresh intervals or units, show raw SMART data, or read supported external cooling and power monitors. **View** has pause, rescan, and the temperature history reset.
-4. Export a local CSV or JSON report from **File**. Open **Help → Check for updates** to get the latest stable installer. Run it with SiliconCheck closed to update in place.
+4. Export a local CSV or JSON report from **File**. Select **Updates** to check for a stable release. Confirm to download and verify the package, update in place, and reopen SiliconCheck. Builds before 1.0.3 need one manual update to enable in-app installation.
 
 The installer targets Windows 10 and 11 on x64 and x86, and Windows 11 on ARM64. It uses the .NET Framework already included on current Windows versions (4.8, or 4.8.1 on ARM64). Hardware polling runs while the app is open. Update checks contact GitHub on request. Scan reports are saved where you choose.
 
@@ -34,7 +34,7 @@ Install the .NET 8 SDK, Python 3, and NSIS 3.11 or later. Build the installer, p
 
     python installer/package.py
 
-The test program checks NVMe parsing, wear calculations, and update links.
+The test program checks NVMe parsing, wear calculations, and update downloads. Windows CI also upgrades an earlier version in both installed and portable form and verifies the restart.
 
     dotnet run --project tests/SiliconCheck.Tests -c Release
 

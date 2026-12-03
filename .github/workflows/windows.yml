@@ -93,6 +93,7 @@ jobs:
             }
             Invoke-CheckedProcess $setup '/S'
             Invoke-CheckedProcess $exe "--demo --smoke-test ""$demo"""
+            & ./installer/test-updates.ps1 -InstallDirectory $install -Setup $setup -TestDirectory $qa.FullName
           } finally {
             if (Test-Path "$install\Uninstall.exe") {
               Invoke-CheckedProcess "$install\Uninstall.exe" "/S _?=$install"

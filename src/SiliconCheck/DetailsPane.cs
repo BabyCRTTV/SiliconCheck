@@ -19,6 +19,14 @@ internal sealed class DetailsPane : TableLayoutPanel
     };
     private readonly ToolTip toolTip = new();
     private string? selectedKey;
+    private bool sizingRows;
+
+    private static int LineHeight(Label label) => Math.Max(label.Font.Height,
+        TextRenderer.MeasureText("Ag", label.Font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Height);
+
+    private static int WrappedHeight(Label label, int width) => Math.Min(2 * LineHeight(label),
+        Math.Max(LineHeight(label), TextRenderer.MeasureText(label.Text, label.Font,
+            new Size(Math.Max(1, width), int.MaxValue), TextFormatFlags.WordBreak | TextFormatFlags.NoPadding).Height));
 
     public string ItemTitle => title.Text;
     public Color TemperatureColor => temperature.BackColor;
@@ -93,6 +101,7 @@ internal sealed class DetailsPane : TableLayoutPanel
             description.SelectionStart = Math.Min(caret, detailText.Length);
             if (!sameItem) description.ScrollToCaret();
         }
+        PerformLayout();
     }
 
     public void ShowEmpty(string message)
@@ -104,9 +113,34 @@ internal sealed class DetailsPane : TableLayoutPanel
     public void SetHistory(Reading? reading, (DateTime Time, double Value)[] points, bool fahrenheit)
     {
         plot.Visible = reading != null;
-        float height = reading == null ? 0 : 131 * DeviceDpi / 96f;
-        if (RowStyles[2].Height != height) RowStyles[2].Height = height;
         if (reading != null) plot.Set("Session history", reading, points, fahrenheit);
+        PerformLayout();
+    }
+
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        if (sizingRows) return;
+        if (RowStyles.Count == 4)
+        {
+            sizingRows = true;
+            try
+            {
+                int width = ClientSize.Width - Padding.Horizontal;
+                int headingHeight = WrappedHeight(title, width) + LineHeight(subtitle) + LogicalToDeviceUnits(14);
+                int tileWidth = width / 2 - Math.Max(temperature.Margin.Horizontal, health.Margin.Horizontal);
+                int boxHeight = Math.Max(temperature.RequiredHeight(tileWidth), health.RequiredHeight(tileWidth));
+                SetRowHeight(0, headingHeight);
+                SetRowHeight(1, boxHeight + temperature.Margin.Vertical);
+                SetRowHeight(2, plot.Visible ? LogicalToDeviceUnits(136) : 0);
+            }
+            finally { sizingRows = false; }
+        }
+        base.OnLayout(e);
+    }
+
+    private void SetRowHeight(int row, int height)
+    {
+        if (RowStyles[row].Height != height) RowStyles[row].Height = height;
     }
 
     private static void SetHint(ToolTip toolTip, Control control, string hint)
@@ -139,6 +173,7 @@ internal sealed class DetailsPane : TableLayoutPanel
             Dock = DockStyle.Fill;
             Padding = new Padding(10, 4, 6, 4);
             label.Text = name;
+            caption.AutoEllipsis = false;
             foreach (var item in new[] { label, value, caption })
             {
                 item.Dock = DockStyle.None;
@@ -146,16 +181,20 @@ internal sealed class DetailsPane : TableLayoutPanel
             }
         }
 
-        public bool CaptionFits => DisplayRectangle.Contains(caption.Bounds) && caption.Height >= caption.Font.Height;
+        public bool CaptionFits => DisplayRectangle.Contains(caption.Bounds) && caption.Height >= WrappedHeight(caption, caption.Width);
+
+        public int RequiredHeight(int width) => Padding.Vertical + LineHeight(label) + LineHeight(value) +
+            WrappedHeight(caption, width - Padding.Horizontal) + LogicalToDeviceUnits(16);
 
         protected override void OnLayout(LayoutEventArgs e)
         {
             base.OnLayout(e);
             var inside = DisplayRectangle;
-            int smallLineHeight = inside.Height / 4;
-            label.SetBounds(inside.Left, inside.Top, inside.Width, smallLineHeight);
-            value.SetBounds(inside.Left, label.Bottom, inside.Width, inside.Height - 2 * smallLineHeight);
-            caption.SetBounds(inside.Left, value.Bottom, inside.Width, smallLineHeight);
+            int labelHeight = LineHeight(label) + LogicalToDeviceUnits(2);
+            int captionHeight = WrappedHeight(caption, inside.Width) + LogicalToDeviceUnits(2);
+            label.SetBounds(inside.Left, inside.Top, inside.Width, labelHeight);
+            value.SetBounds(inside.Left, label.Bottom, inside.Width, Math.Max(LineHeight(value), inside.Height - labelHeight - captionHeight));
+            caption.SetBounds(inside.Left, value.Bottom, inside.Width, captionHeight);
         }
 
         public void Set(ReadingIndicator indicator, ToolTip toolTip)

@@ -1,4 +1,11 @@
 using System;
+using System.IO;
+using System.IO.Compression;
+using System.Net;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Threading;
+using System.Threading.Tasks;
 using SiliconCheck;
 
 void Verify(bool passed, string description)
@@ -52,9 +59,54 @@ Verify(battery.Value("retained") > 100 && battery.Value("battery-wear") == 0, "A
 Verify(Updates.ParseTag("v1.2.0") == new Version(1, 2, 0), "Stable update tags map to numeric versions.");
 Verify(Updates.ParseTag("v9.1.0-preview.1") == null && Updates.ParseTag("v1.0.0/extra") == null,
     "Preview and malformed update tags cannot become download URLs.");
-Verify(Updates.ReleaseUrl(new GitHubRelease { Tag = "v1.2.0", Assets = new[] { new GitHubAsset { Name = Updates.Setup } } })
-    .EndsWith("/releases/download/v1.2.0/SiliconCheck-Setup.exe", StringComparison.Ordinal),
+var download = Updates.DownloadUri("v1.2.0", UpdatePackage.Setup);
+Verify(download.AbsoluteUri.EndsWith("/releases/download/v1.2.0/SiliconCheck-Setup.exe", StringComparison.Ordinal),
     "An update URL stays on the expected repository and release asset.");
+Verify(!Updates.TrustedDownloadHost(new Uri("http://github.com/example")) &&
+    !Updates.TrustedDownloadHost(new Uri("https://github.com.example.org/example")), "Untrusted redirects are rejected.");
+
+byte[] bytes = { 27, 52, 89 };
+var asset = new GitHubAsset { Name = UpdatePackage.Setup, Size = bytes.Length,
+    Digest = "sha256:" + Convert.ToHexString(SHA256.HashData(bytes)) };
+var release = new GitHubRelease { Tag = "v1.2.0", Assets = new[] { asset } };
+Verify(Updates.FindAsset(release, UpdatePackage.Setup) == asset, "The updater selects the expected asset with a valid digest.");
+var scratch = Directory.CreateTempSubdirectory("siliconcheck-tests-");
+try
+{
+    string file = Path.Combine(scratch.FullName, "download.exe");
+    using var client = new HttpClient(new TestDownload(bytes));
+    await Updates.Download(download, asset, file, new Progress<int>(), CancellationToken.None, client);
+    Verify(File.ReadAllBytes(file).AsSpan().SequenceEqual(bytes), "The updater streams and verifies the release download.");
+
+    byte[] wrong = { 0, 0, 0 };
+    bool rejected = false;
+    try { using var stream = new MemoryStream(wrong); UpdatePackage.Verify(stream, asset.Size, asset.Digest); }
+    catch (InvalidDataException) { rejected = true; }
+    Verify(rejected, "A same-size package with a mismatched hash is rejected.");
+
+    using var archive = new MemoryStream();
+    using (var writer = new ZipArchive(archive, ZipArchiveMode.Create, leaveOpen: true))
+        writer.CreateEntry("../unrelated.txt");
+    archive.Position = 0;
+    rejected = false;
+    try { UpdatePackage.ExtractZip(archive, scratch.FullName); }
+    catch (InvalidDataException) { rejected = true; }
+    Verify(rejected, "A portable package cannot write outside its staging folder.");
+}
+finally { scratch.Delete(recursive: true); }
+
+sealed class TestDownload(byte[] bytes) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var response = request.RequestUri!.Host == "github.com"
+            ? new HttpResponseMessage(HttpStatusCode.Redirect)
+            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
+        if (response.StatusCode == HttpStatusCode.Redirect)
+            response.Headers.Location = new Uri("https://release-assets.githubusercontent.com/siliconcheck-test");
+        return Task.FromResult(response);
+    }
+}
 
 namespace SiliconCheck
 {

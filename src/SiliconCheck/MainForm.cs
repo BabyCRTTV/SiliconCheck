@@ -56,16 +56,20 @@ internal sealed class MainForm : Form
     private bool checkingUpdates;
     private bool finishingSmoke;
     private bool closing;
+    private readonly DateTime showUpdatedUntil;
 
-    public MainForm(bool demo, string? smokeFile)
+    public MainForm(bool demo, string? smokeFile, bool updated)
     {
+        SuspendLayout();
         this.demo = demo;
         this.smokeFile = smokeFile;
+        showUpdatedUntil = updated ? DateTime.UtcNow.AddSeconds(20) : DateTime.MinValue;
         preferences = demo || smokeFile != null ? new Preferences() : Preferences.Read();
         Text = "SiliconCheck";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         ClientSize = new Size(1024, 600);
         MinimumSize = new Size(716, 490);
+        AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
         StartPosition = FormStartPosition.CenterScreen;
         Font = SystemFonts.MessageBoxFont;
@@ -73,10 +77,10 @@ internal sealed class MainForm : Form
         BackColor = PanelGray;
 
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, Margin = Padding.Empty };
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 59));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 43));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
         root.Controls.Add(MakeHeader(), 0, 0);
         root.Controls.Add(MakeToolbar(), 0, 1);
@@ -95,36 +99,52 @@ internal sealed class MainForm : Form
         tabs.SelectedIndexChanged += (_, _) => Render();
         Shown += (_, _) =>
         {
+            var area = Screen.FromControl(this).WorkingArea;
+            MinimumSize = new Size(Math.Min(MinimumSize.Width, area.Width), Math.Min(MinimumSize.Height, area.Height));
+            if (Width > area.Width || Height > area.Height)
+            {
+                Size = new Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height));
+                Location = new Point(area.Left + (area.Width - Width) / 2, area.Top + (area.Height - Height) / 2);
+            }
             clock.Start();
             Pump();
         };
         SetStatus();
+        ResumeLayout();
     }
 
     public bool SmokeFailed { get; private set; }
 
     private Control MakeHeader()
     {
-        var panel = new Panel { Dock = DockStyle.Fill, BackColor = Navy, Margin = Padding.Empty };
-        var icon = new PictureBox { Location = new Point(16, 11), Size = new Size(36, 36),
+        var panel = new TableLayoutPanel { Dock = DockStyle.Fill, BackColor = Navy, Margin = Padding.Empty,
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 2, RowCount = 2,
+            Padding = new Padding(14, 7, 10, 7) };
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        var icon = new PictureBox { Anchor = AnchorStyles.Left, Size = new Size(36, 36), Margin = new Padding(0, 0, 12, 0),
             SizeMode = PictureBoxSizeMode.Zoom, Image = Icon?.ToBitmap(), AccessibleName = "SiliconCheck" };
         headline.Text = demo ? "Hardware health  /  Demo" : "Hardware health";
         headline.AutoSize = true;
-        headline.Location = new Point(62, 7);
+        headline.Margin = Padding.Empty;
         headline.Font = new Font("Tahoma", 15, FontStyle.Bold);
         headline.ForeColor = Color.White;
         counts.Text = "Reading system information…";
         counts.AutoSize = true;
-        counts.Location = new Point(64, 34);
+        counts.Margin = new Padding(1, 1, 0, 0);
         counts.ForeColor = Color.FromArgb(184, 215, 230);
-        panel.Controls.AddRange(new Control[] { icon, headline, counts });
+        panel.Controls.Add(icon, 0, 0);
+        panel.SetRowSpan(icon, 2);
+        panel.Controls.Add(headline, 1, 0);
+        panel.Controls.Add(counts, 1, 1);
         return panel;
     }
 
     private Control MakeToolbar()
     {
         var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(9, 5, 8, 3),
-            WrapContents = false, Margin = Padding.Empty, BackColor = PanelGray };
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false,
+            Margin = Padding.Empty, BackColor = PanelGray };
         var refreshButton = ButtonFor("Refresh");
         refreshButton.Click += (_, _) => RequestRefresh(false);
         pauseButton.Click += (_, _) => TogglePause();
@@ -156,12 +176,18 @@ internal sealed class MainForm : Form
         var split = new SplitContainer
         {
             Size = new Size(1006, 440), Dock = DockStyle.Fill, Margin = new Padding(9, 0, 9, 6),
-            SplitterWidth = 8, SplitterDistance = 650, Panel1MinSize = 360, Panel2MinSize = 274,
-            FixedPanel = FixedPanel.Panel2, AccessibleName = "Hardware list and selected item details"
+            SplitterWidth = 8, SplitterDistance = 610, Panel1MinSize = 352, Panel2MinSize = 278,
+            FixedPanel = FixedPanel.None, AccessibleName = "Hardware list and selected item details"
         };
+        tabs.Multiline = true;
         split.Panel1.Controls.Add(tabs);
         split.Panel2.Padding = new Padding(0, 24, 0, 4);
         split.Panel2.Controls.Add(details);
+        tabs.Layout += (_, _) =>
+        {
+            var padding = new Padding(0, tabs.DisplayRectangle.Top, 0, LogicalToDeviceUnits(3));
+            if (split.Panel2.Padding != padding) split.Panel2.Padding = padding;
+        };
         return split;
     }
 
@@ -399,7 +425,12 @@ internal sealed class MainForm : Form
             var hottest = visible.Where(ReadingIndicator.IsMeasuredTemperature).OrderByDescending(item => item.Value).FirstOrDefault();
             var peak = ReadingIndicator.ForTemperature(device, hottest, preferences.Fahrenheit);
             var health = ReadingIndicator.ForHealth(device);
-            string status = health.Tone == IndicatorTone.Green ? health.Value : Health.Status(device);
+            string status = health.Tone == IndicatorTone.Green ? health.Value : Health.Status(device) switch
+            {
+                "Readings available" => "Readings",
+                "Inventory only" => "Inventory",
+                var reported => reported
+            };
             if (tab == 1)
             {
                 foreach (var reading in visible.Where(item => item.IsTemperature))
@@ -531,7 +562,9 @@ internal sealed class MainForm : Form
 
     private void SetStatus()
     {
-        string prefix = demo ? "Demo data" : paused ? "Paused" :
+        string prefix = checkingUpdates ? "Checking for updates…" :
+            DateTime.UtcNow < showUpdatedUntil ? "Updated to SiliconCheck " + Program.VersionText :
+            demo ? "Demo data" : paused ? "Paused" :
             current == null ? "Scanning hardware…" : "Live every " + preferences.Seconds + " s";
         if (inventoryTask != null && current != null) prefix += "   |   Reading drive and system data…";
         state.Text = prefix;
@@ -552,26 +585,58 @@ internal sealed class MainForm : Form
     {
         if (checkingUpdates) return;
         checkingUpdates = true;
-        state.Text = "Checking GitHub for updates…";
+        SetStatus();
+        string? work = null;
         try
         {
             var release = await Updates.Check();
             if (closing) return;
             if (release == null)
+            {
                 Inform("A published release could not be found on GitHub.");
-            else if (Updates.ParseTag(release.Tag)! <= Program.Version)
+                return;
+            }
+            var version = Updates.ParseTag(release.Tag)!;
+            if (version <= Program.Version)
+            {
                 Inform("SiliconCheck " + Program.VersionText + " is up to date.");
-            else if (MessageBox.Show(this, "SiliconCheck " + Updates.ParseTag(release.Tag) +
-                " is available. Open the download in your browser?", Text, MessageBoxButtons.YesNo,
-                MessageBoxIcon.Information) == DialogResult.Yes)
-                OpenLink(Updates.ReleaseUrl(release));
+                return;
+            }
+
+            string target = UpdatePackage.NormalizeDirectory(AppDomain.CurrentDomain.BaseDirectory);
+            string assetName = UpdatePackage.AssetName(Application.ExecutablePath, UpdatePackage.IsInstalled(target));
+            var asset = Updates.FindAsset(release, assetName);
+            if (MessageBox.Show(this, "SiliconCheck " + version + " is available. Download it, install it, and restart the app?",
+                "SiliconCheck update", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes)
+                return;
+
+            work = Updates.CreateWork();
+            string package = Path.Combine(work, assetName);
+            var url = Updates.DownloadUri(release.Tag, assetName);
+            using var dialog = new UpdateDownloadDialog(version, (progress, token) => Updates.Download(url, asset, package, progress, token));
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+            {
+                if (dialog.Error != null) Inform("The update download could not be verified. " + dialog.Error.Message);
+                return;
+            }
+
+            using var self = Process.GetCurrentProcess();
+            Updates.StartRunner(work, new UpdateJob
+            {
+                Target = target, CurrentVersion = Program.VersionText, NewVersion = version.ToString(3),
+                AssetName = assetName, Digest = asset.Digest!, Size = asset.Size, ParentId = self.Id,
+                ParentStartedUtc = self.StartTime.ToUniversalTime().Ticks, Demo = demo
+            });
+            work = null;
+            Close();
         }
         catch (Exception error) when (ProbeError.IsRecoverable(error))
         {
-            if (!closing) Inform("GitHub's release check is unavailable. Try again or open the project website.");
+            if (!closing) Inform("SiliconCheck could not start the update. " + error.Message);
         }
         finally
         {
+            if (work != null) UpdatePackage.DeleteWork(work);
             checkingUpdates = false;
             if (!closing) SetStatus();
         }
@@ -666,6 +731,24 @@ internal sealed class MainForm : Form
             throw new InvalidOperationException("Filtering out the selection left stale device details.");
         search.Clear();
         CaptureDemo(".png");
+
+        int normalWidth = details.Width;
+        Width += LogicalToDeviceUnits(240);
+        PerformLayout();
+        if (details.Width <= normalWidth)
+            throw new InvalidOperationException("The right-hand pane did not grow with the window.");
+        Width -= LogicalToDeviceUnits(240);
+
+        var originalFont = Font;
+        using (var largeFont = new Font(originalFont.FontFamily, originalFont.SizeInPoints * 1.5f))
+        {
+            Font = largeFont;
+            PerformLayout();
+            if (!details.IndicatorCaptionsFit || grids[3].Rows[0].Height <= largeFont.Height)
+                throw new InvalidOperationException("The readings or indicator captions were clipped with large text.");
+            CaptureDemo(".large-text.png");
+            Font = originalFont;
+        }
 
         tabs.SelectedIndex = 1;
         var temperatures = grids[1];

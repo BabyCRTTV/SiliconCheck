@@ -13,6 +13,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "src/SiliconCheck/SiliconCheck.csproj"
+UPDATER = ROOT / "src/SiliconCheck.Updater/SiliconCheck.Updater.csproj"
 ARCHITECTURES = ("x64", "x86", "arm64")
 VERSION = ET.parse(ROOT / "Directory.Build.props").findtext(".//Version")
 
@@ -28,6 +29,8 @@ def package(args):
     target.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".stage-", dir=target) as work:
         stage = Path(work)
+        updater = stage / "updater"
+        run(args.dotnet, "build", UPDATER, "-c", "Release", "-o", updater, "-p:RestoreLockedMode=true")
         payload_files = set()
         for architecture in ARCHITECTURES:
             rid = f"win-{architecture}"
@@ -45,7 +48,11 @@ def package(args):
                 raise SystemExit(f"Incomplete {rid} payload. Missing {sorted(required - produced)}")
             shutil.copy2(ROOT / "THIRD-PARTY.md", payload / "ThirdPartyNotices.txt")
             shutil.copytree(ROOT / "licenses", payload / "licenses")
+            shutil.copy2(updater / "SiliconCheck.Updater.exe", payload)
             files = sorted(path for path in payload.rglob("*") if path.is_file())
+            manifest = payload / "SiliconCheck.files"
+            manifest.write_text("\n".join(file.relative_to(payload).as_posix() for file in files) + "\n", encoding="utf-8")
+            files.append(manifest)
             payload_files.update(path.relative_to(payload) for path in files)
             with ZipFile(target / f"SiliconCheck-Windows-{architecture}-Portable.zip", "w",
                          compression=ZIP_DEFLATED, compresslevel=9) as archive:

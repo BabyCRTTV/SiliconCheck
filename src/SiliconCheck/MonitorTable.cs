@@ -63,9 +63,20 @@ internal sealed class MonitorTable : DataGridView
         }
 
         SortCompare += CompareNumbers;
+        DpiChangedAfterParent += (_, _) => ResizeRowsToText();
+        FontChanged += (_, _) => ResizeRowsToText();
+        ResizeRowsToText();
     }
 
     public TableRow? Selected => CurrentRow?.Tag as TableRow;
+
+    private void ResizeRowsToText()
+    {
+        int rowHeight = Math.Max(LogicalToDeviceUnits(25), Font.Height + LogicalToDeviceUnits(8));
+        RowTemplate.Height = rowHeight;
+        ColumnHeadersHeight = rowHeight + LogicalToDeviceUnits(3);
+        foreach (DataGridViewRow row in Rows) row.Height = rowHeight;
+    }
 
     public void ShowRows(IEnumerable<TableRow> contents)
     {

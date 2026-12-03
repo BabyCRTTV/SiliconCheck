@@ -69,13 +69,17 @@ internal sealed class TemperaturePlot : Control
     {
         base.OnPaint(e);
         var graphics = e.Graphics;
-        var plot = new Rectangle(77, 36, Width - 100, Height - 64);
+        int axis = Math.Max(LogicalToDeviceUnits(77), Font.Height * 5);
+        int tickHeight = Font.Height + LogicalToDeviceUnits(2);
+        var plot = new Rectangle(axis, LogicalToDeviceUnits(36),
+            Width - axis - LogicalToDeviceUnits(23), Height - LogicalToDeviceUnits(64));
         using var frame = new Pen(Color.FromArgb(193, 204, 214));
         using var line = new Pen(Color.FromArgb(0, 113, 97), 2);
         using var font = new Font(Font, FontStyle.Bold);
 
         string header = selected == null ? "Select a temperature to view its session history." : title;
-        TextRenderer.DrawText(graphics, header, font, new Rectangle(10, 5, Width - 20, 20), ForeColor,
+        TextRenderer.DrawText(graphics, header, font, new Rectangle(LogicalToDeviceUnits(10), LogicalToDeviceUnits(5),
+            Width - LogicalToDeviceUnits(20), Font.Height + LogicalToDeviceUnits(6)), ForeColor,
             TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter);
         if (selected == null || points.Length == 0 || plot.Width < 70 || plot.Height < 24)
             return;
@@ -90,7 +94,7 @@ internal sealed class TemperaturePlot : Control
             int y = plot.Top + step * plot.Height / 2;
             graphics.DrawLine(frame, plot.Left, y, plot.Right, y);
             TextRenderer.DrawText(graphics, selected.Format(high - (high - low) * step / 2, useFahrenheit),
-                Font, new Rectangle(4, y - 9, 67, 18), ForeColor, TextFormatFlags.Right);
+                Font, new Rectangle(3, y - tickHeight / 2, axis - LogicalToDeviceUnits(10), tickHeight), ForeColor, TextFormatFlags.Right);
         }
 
         var locations = points.Select(point => new PointF(
@@ -102,6 +106,6 @@ internal sealed class TemperaturePlot : Control
         graphics.FillEllipse(marker, locations.Last().X - 2, locations.Last().Y - 2, 4, 4);
         string time = points[0].Time.ToString("T");
         if (points.Length > 1) time += "   –   " + points.Last().Time.ToString("T");
-        TextRenderer.DrawText(graphics, time, Font, new Point(plot.Left, plot.Bottom + 8), ForeColor);
+        TextRenderer.DrawText(graphics, time, Font, new Point(plot.Left, plot.Bottom + LogicalToDeviceUnits(8)), ForeColor);
     }
 }
