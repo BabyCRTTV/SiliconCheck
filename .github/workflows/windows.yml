@@ -45,7 +45,9 @@ jobs:
       - name: Scan release files with Microsoft Defender
         shell: pwsh
         run: |
-          $status = Get-MpComputerStatus -ErrorAction SilentlyContinue
+          $status = if (Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue) {
+            Get-MpComputerStatus -ErrorAction SilentlyContinue
+          }
           if (-not $status -or -not $status.AntivirusEnabled) {
             Write-Output "Microsoft Defender Antivirus is unavailable on this runner."
             exit 0

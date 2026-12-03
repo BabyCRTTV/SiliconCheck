@@ -75,6 +75,7 @@ h2 { font-size: 1.45rem; letter-spacing: -.025em; margin: 0 0 13px; }
 @media (max-width: 410px) {
   nav { gap: 13px; font-size: 12px; }
   nav a:first-child { display: none; }
+  .window-tabs { flex-wrap: wrap; }
   .window-tabs span { padding-inline: 5px; }
   .window-table th, .window-table td { padding-inline: 6px; }
   .coverage-table th, .coverage-table td { padding: 8px; }

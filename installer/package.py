@@ -57,8 +57,8 @@ def package(args):
             deletion_script.append('  Delete "$INSTDIR\\' + "\\".join(file.parts) + '"')
         (stage / "remove-files.nsh").write_text("\n".join(deletion_script) + "\n", encoding="utf-8")
         prefix = "/" if os.name == "nt" else "-"
-        run(args.makensis, f"{prefix}V2", f"{prefix}DSTAGE={stage.as_posix()}",
-            f"{prefix}DOUTPUT={target.as_posix()}", f"{prefix}DVERSION={VERSION}",
+        run(args.makensis, f"{prefix}V2", f"{prefix}DSTAGE={stage}",
+            f"{prefix}DOUTPUT={target}", f"{prefix}DSEP={os.sep}", f"{prefix}DVERSION={VERSION}",
             ROOT / "installer/SiliconCheck.nsi")
 
     artifacts = [target / "SiliconCheck-Setup.exe"] + [

@@ -5,7 +5,7 @@ Unicode true
 !include "LogicLib.nsh"
 
 Name "SiliconCheck ${VERSION}"
-OutFile "${OUTPUT}/SiliconCheck-Setup.exe"
+OutFile "${OUTPUT}${SEP}SiliconCheck-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\SiliconCheck"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
@@ -80,11 +80,11 @@ Section "SiliconCheck" MainSection
   SetOutPath "$INSTDIR"
   SetOverwrite on
   ${If} $architecture == "arm64"
-    File /r "${STAGE}/win-arm64/*.*"
+    File /r "${STAGE}${SEP}win-arm64${SEP}*.*"
   ${ElseIf} $architecture == "x64"
-    File /r "${STAGE}/win-x64/*.*"
+    File /r "${STAGE}${SEP}win-x64${SEP}*.*"
   ${Else}
-    File /r "${STAGE}/win-x86/*.*"
+    File /r "${STAGE}${SEP}win-x86${SEP}*.*"
   ${EndIf}
 
   WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -116,7 +116,7 @@ Section "Uninstall"
   ${EndIf}
   Delete "$SMPROGRAMS\SiliconCheck.lnk"
   Delete "$DESKTOP\SiliconCheck.lnk"
-  !include "${STAGE}/remove-files.nsh"
+  !include "${STAGE}${SEP}remove-files.nsh"
   RMDir "$INSTDIR\licenses"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
