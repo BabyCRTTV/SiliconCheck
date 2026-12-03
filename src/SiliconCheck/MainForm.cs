@@ -36,7 +36,7 @@ internal sealed class MainForm : Form
         new(("Component", 86), ("Device", 205), ("Reading", 104), ("Status", 94)),
         new(("Device", 158), ("Sensor", 139), ("Current", 64), ("Min", 64), ("Max", 64), ("Source", 116)),
         new(("Graphics adapter", 172), ("Peak sensor", 73), ("Core load", 65), ("Source", 112)),
-        new(("Drive", 161), ("Type", 67), ("Endurance left", 75), ("Temp.", 58), ("Hours", 57), ("Status", 99)),
+        new(("Drive", 161), ("Type", 67), ("Endurance", 75), ("Temp.", 58), ("Hours", 57), ("Status", 99)),
         new(("Component", 81), ("Device", 164), ("Reading", 105), ("Source", 110))
     };
     private readonly DetailsPane details = new();
@@ -460,7 +460,8 @@ internal sealed class MainForm : Form
             }
             else if (tab == 3 && device.Component == Component.Storage)
             {
-                var row = new TableRow(device.Id, device, label, device.Type.Length == 0 ? Missing : device.Type,
+                string type = device.Type == "NVMe SSD" ? "NVMe" : device.Type;
+                var row = new TableRow(device.Id, device, label, type.Length == 0 ? Missing : type,
                     Cell(device, "endurance"), peak.Value, Cell(device, "hours"), status)
                     { Temperature = hottest, Indicators = { [3] = peak, [5] = health } };
                 SetNumber(row, 2, device.Value("endurance"));
@@ -471,8 +472,8 @@ internal sealed class MainForm : Form
             else if (tab == 0 || (tab == 4 && device.Component is not (Component.Storage or Component.Graphics)))
             {
                 bool hasWear = device.Value("endurance") != null || device.Value("retained") != null;
-                string primary = device.Value("endurance") != null ? Cell(device, "endurance") + " endurance left" :
-                    device.Value("retained") != null ? Cell(device, "retained") + " capacity retained" : peak.Value;
+                string primary = device.Value("endurance") != null ? Cell(device, "endurance") + " remaining" :
+                    device.Value("retained") != null ? Cell(device, "retained") + " retained" : peak.Value;
                 string group = device.Component == Component.Processor ? "CPU" : device.Component.ToString();
                 var row = new TableRow(device.Id, device, group, label, primary, tab == 0 ? status : device.Source)
                     { Temperature = hottest, Indicators = { [2] = hasWear ? health : peak } };

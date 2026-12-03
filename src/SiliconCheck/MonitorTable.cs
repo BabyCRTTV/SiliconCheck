@@ -76,6 +76,24 @@ internal sealed class MonitorTable : DataGridView
         RowTemplate.Height = rowHeight;
         ColumnHeadersHeight = rowHeight + LogicalToDeviceUnits(3);
         foreach (DataGridViewRow row in Rows) row.Height = rowHeight;
+        foreach (DataGridViewColumn column in Columns) column.MinimumWidth = LogicalToDeviceUnits(49);
+        FitReadouts(Rows.Cast<DataGridViewRow>().Select(row => row.Tag).OfType<TableRow>());
+    }
+
+    private void FitReadouts(IEnumerable<TableRow> readings)
+    {
+        var status = Columns.Cast<DataGridViewColumn>().FirstOrDefault(column => column.HeaderText == "Status");
+        int padding = LogicalToDeviceUnits(14);
+        var widths = Columns.Cast<DataGridViewColumn>().Select(column => column.MinimumWidth).ToArray();
+        foreach (var reading in readings)
+        {
+            foreach (int index in reading.Numbers.Keys)
+                widths[index] = Math.Max(widths[index], TextRenderer.MeasureText(reading.Cells[index], Font).Width + padding);
+            if (status != null)
+                widths[status.Index] = Math.Max(widths[status.Index], TextRenderer.MeasureText(reading.Cells[status.Index], Font).Width + padding);
+        }
+        for (int index = 0; index < widths.Length; index++)
+            if (Columns[index].MinimumWidth != widths[index]) Columns[index].MinimumWidth = widths[index];
     }
 
     public void ShowRows(IEnumerable<TableRow> contents)
@@ -86,8 +104,10 @@ internal sealed class MonitorTable : DataGridView
         var order = SortOrder;
 
         SuspendLayout();
+        var bound = contents.ToArray();
         Rows.Clear();
-        foreach (var item in contents)
+        FitReadouts(bound);
+        foreach (var item in bound)
         {
             int index = Rows.Add(item.Cells);
             var row = Rows[index];

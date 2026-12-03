@@ -63,7 +63,7 @@ internal readonly struct ReadingIndicator
         device.Readings.TryGetValue("endurance", out var endurance);
         device.Readings.TryGetValue("retained", out var retained);
         var metric = endurance ?? retained;
-        string metricCaption = endurance != null ? "endurance left" : "capacity retained";
+        string metricCaption = endurance != null ? "remaining" : "retained";
         string? percentage = metric?.Format(metric.Value, false);
         string? summary = percentage == null ? null : percentage + " " + metricCaption;
 
